@@ -1,3 +1,13 @@
+"""Tensor Train Multiplication (TTM).
+
+This module implements the element-wise multiplication algorithm described in
+Section II.B of `static/2410.19747v2.pdf` using `quimb` MPS primitives:
+
+- Build the concatenated MPS (Eq. 8).
+- Perform SWAP operations with truncation (Eq. 10) via `swap_site_to_`.
+- Merge adjacent sites via the COPY-tensor contraction (Eq. 9).
+"""
+
 from __future__ import annotations
 
 from typing import Literal, overload
@@ -43,9 +53,35 @@ def ttm_multiply(
     max_bond: int | None = None,
     return_stats: bool = False,
 ) -> qtn.MatrixProductState | tuple[qtn.MatrixProductState, MultiplyStats]:
-    """Element-wise multiply two MPS using the Tensor Train Multiplication algorithm.
+    """Element-wise multiply two TT/MPS states using the TTM algorithm.
 
-    This follows Section II.B of `static/2410.19747v2.pdf`.
+    The output represents the element-wise product ``omega = phi ⊙ psi``.
+
+    This follows Section II.B of `static/2410.19747v2.pdf`:
+
+    1) Reverse the core order of ``psi`` (Eq. 8).
+    2) Concatenate ``phi`` and the reversed ``psi`` with a rank-1 bond.
+    3) For ``i = n-1 .. 0``:
+       - SWAP the next reversed-``psi`` site left to position ``i+1``, applying
+         SVD truncation using the paper's relative-sum-of-squares rule (Eq. 10).
+       - Merge sites ``(i, i+1)`` using a local COPY-tensor contraction (Eq. 9).
+
+    Args:
+        phi: Left input TT/MPS as a `quimb.tensor.MatrixProductState`.
+        psi: Right input TT/MPS as a `quimb.tensor.MatrixProductState`.
+        eps: Relative truncation threshold for each SWAP SVD. This is passed to
+            `quimb` using ``cutoff_mode="rsum2"`` and corresponds to Eq. (10) in
+            the paper. Use ``0.0`` to disable truncation.
+        max_bond: Optional cap on the intermediate bond dimension during SWAP
+            truncations. Set to `None` for no explicit cap.
+        return_stats: If `True`, also return `MultiplyStats` with diagnostics.
+
+    Returns:
+        The product TT/MPS as a `quimb.tensor.MatrixProductState`. If
+        ``return_stats=True``, returns ``(mps, stats)``.
+
+    Raises:
+        ValueError: If the inputs have different length or physical dimensions.
     """
 
     assert_compatible(phi, psi)

@@ -1,3 +1,14 @@
+"""Quick micro-benchmark for TT element-wise multiplication.
+
+This script compares:
+
+- `tensor_train.ttm.ttm_multiply` (TTM algorithm)
+- `tensor_train.conventional.conventional_multiply` (baseline)
+
+It generates random MPS inputs using `quimb` and reports runtime along with a
+few coarse diagnostics (peak bytes, peak bond, swap count).
+"""
+
 from __future__ import annotations
 
 import argparse
@@ -19,6 +30,23 @@ def _run_once(
     eps: float,
     max_bond: int | None,
 ) -> dict:
+    """Run one multiplication and return timing + diagnostic data.
+
+    Args:
+        method: Either `"ttm"` or `"conventional"`.
+        phi: Left input MPS.
+        psi: Right input MPS.
+        eps: Truncation threshold.
+        max_bond: Optional maximum bond dimension.
+
+    Returns:
+        A dictionary with keys: `"method"`, `"time_s"`, `"swaps"`, `"peak_bytes"`,
+        and `"peak_bond"`.
+
+    Raises:
+        ValueError: If `method` is not recognized.
+    """
+
     t0 = time.perf_counter()
     if method == "ttm":
         _, stats = ttm_multiply(phi, psi, eps=eps, max_bond=max_bond, return_stats=True)
@@ -33,6 +61,8 @@ def _run_once(
 
 
 def main() -> None:
+    """CLI entrypoint."""
+
     p = argparse.ArgumentParser(
         description="Benchmark TT element-wise multiplication (TTM vs conventional)."
     )

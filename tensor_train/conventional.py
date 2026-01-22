@@ -1,3 +1,14 @@
+"""Conventional (baseline) TT/MPS element-wise multiplication.
+
+This module implements a simple baseline:
+
+1) Construct the exact product cores by taking a Kronecker product on the bond
+   indices for each physical index.
+2) Optionally compress the resulting MPS using `quimb` SVD truncation.
+
+This is useful as a reference implementation to compare against TTM.
+"""
+
 from __future__ import annotations
 
 from typing import Literal, overload
@@ -39,11 +50,31 @@ def conventional_multiply(
     max_bond: int | None = None,
     return_stats: bool = False,
 ) -> qtn.MatrixProductState | tuple[qtn.MatrixProductState, MultiplyStats]:
-    """Element-wise multiply two MPS via the conventional Kronecker-bond product.
+    """Element-wise multiply two TT/MPS states via the Kronecker-bond baseline.
 
-    This constructs the exact (uncompressed) TT cores:
-        Π_i[s] = K_i[s] ⊗ M_i[s]
-    and then optionally compresses the resulting MPS.
+    This forms the exact (uncompressed) TT cores by taking the Kronecker product
+    on the bond indices for each physical index ``s``:
+
+        ``Pi_i[:, :, s] = Phi_i[:, :, s] ⊗ Psi_i[:, :, s]``.
+
+    After building these exact cores, the result can optionally be compressed
+    using `quimb`'s SVD-based MPS compression.
+
+    Args:
+        phi: Left input TT/MPS as a `quimb.tensor.MatrixProductState`.
+        psi: Right input TT/MPS as a `quimb.tensor.MatrixProductState`.
+        eps: Compression cutoff passed to `quimb`'s ``compress_all_1d_`` using
+            ``cutoff_mode="rsum2"``. Use ``0.0`` to disable compression.
+        max_bond: Optional maximum bond dimension during compression. Set to
+            `None` for no explicit cap.
+        return_stats: If `True`, also return `MultiplyStats` with diagnostics.
+
+    Returns:
+        The product TT/MPS as a `quimb.tensor.MatrixProductState`. If
+        ``return_stats=True``, returns ``(mps, stats)``.
+
+    Raises:
+        ValueError: If the inputs have different length or physical dimensions.
     """
 
     assert_compatible(phi, psi)
